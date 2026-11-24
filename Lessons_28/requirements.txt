@@ -1,0 +1,14 @@
+Django>=6.1,<7.0
+django-debug-toolbar>=4.4
+django-environ>=0.11
+psycopg[binary]>=3.2
+redis>=5.0
+uvicorn[standard]>=0.30
+whitenoise>=6.7
+stripe>=16.0
+djangorestframework>=3.16
+django-filter>=25.1
+djangorestframework-simplejwt>=5.5
+drf-spectacular>=0.28
+drf-spectacular-sidecar>=2025.1
+django-cors-headers>=4.7
