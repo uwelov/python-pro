@@ -1,0 +1,22 @@
+Django>=6.1,<7.0
+django-debug-toolbar>=4.4
+django-environ>=0.11
+psycopg[binary]>=3.2
+redis>=5.0
+uvicorn[standard]>=0.30
+stripe>=16.0
+djangorestframework>=3.16
+django-filter>=25.1
+djangorestframework-simplejwt>=5.5
+drf-spectacular>=0.28
+drf-spectacular-sidecar>=2025.1
+django-cors-headers>=4.7
+
+# Фонові завдання, production ASGI та моніторинг
+celery[redis]>=5.6,<6.0
+gunicorn>=23,<28
+uvicorn-worker>=0.3,<1.0
+sentry-sdk[django]>=2.0,<3.0
+
+# WhiteNoise for static file delivery on managed cloud hosts
+whitenoise>=6.8,<7.0
