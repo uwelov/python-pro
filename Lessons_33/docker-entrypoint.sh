@@ -1,6 +1,13 @@
 #!/bin/sh
 # Точка входу контейнера web: готує базу та статику, потім запускає основну команду.
 set -e
+if [ -n "${RENDER_EXTERNAL_HOSTNAME:-}" ]; then
+    export ALLOWED_HOSTS="$RENDER_EXTERNAL_HOSTNAME"
+    export CSRF_TRUSTED_ORIGINS="https://$RENDER_EXTERNAL_HOSTNAME"
+    python manage.py migrate --noinput
+    python manage.py collectstatic --noinput
+    exec ./render-start.sh
+fi
 
 if [ "${SKIP_BOOTSTRAP:-0}" = "1" ]; then
     exec "$@"
@@ -27,7 +34,10 @@ if os.environ.get("DATABASE_URL"):
     params = os.environ["DATABASE_URL"]
 for attempt in range(1, 31):
     try:
-        psycopg.connect(**params).close()
+        if isinstance(params, str):
+            psycopg.connect(params, connect_timeout=3).close()
+        else:
+            psycopg.connect(**params).close()
         print(f"[entrypoint] PostgreSQL доступний (спроба {attempt})")
         sys.exit(0)
     except psycopg.OperationalError as exc:
