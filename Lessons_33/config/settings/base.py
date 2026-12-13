@@ -117,7 +117,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DB_ENGINE = env('DB_ENGINE', default='sqlite')
 
 if env('DATABASE_URL', default=''):
-    DATABASES = {'default': env.db('DATABASE_URL', conn_max_age=60)}
+    DATABASES = {'default': {**env.db('DATABASE_URL'), 'CONN_MAX_AGE': 60}}
 elif DB_ENGINE == 'postgres':
     DATABASES = {
         'default': {
