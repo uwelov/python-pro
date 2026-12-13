@@ -9,15 +9,15 @@ services:
     rootDir: Lessons_33
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: >-
-      sh -ec 'export ALLOWED_HOSTS="$RENDER_EXTERNAL_HOSTNAME" CSRF_TRUSTED_ORIGINS="https://$RENDER_EXTERNAL_HOSTNAME";
-      python manage.py migrate --noinput &&
-      python manage.py collectstatic --noinput &&
-      exec ./render-start.sh'
+    dockerCommand: ./render-start.sh
     healthCheckPath: /health/
     envVars:
+      - key: ALLOWED_HOSTS
+        value: uwelov-books33.onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://uwelov-books33.onrender.com
       - key: SKIP_BOOTSTRAP
-        value: "1"
+        value: "0"
       - key: WEB_CONCURRENCY
         value: "1"
       - key: DJANGO_SETTINGS_MODULE
