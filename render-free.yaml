@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: uwelov-books33
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: deploy-lessons-33-free
+    autoDeploy: false
+    rootDir: Lessons_33
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: >-
+      sh -ec 'export ALLOWED_HOSTS="$RENDER_EXTERNAL_HOSTNAME" CSRF_TRUSTED_ORIGINS="https://$RENDER_EXTERNAL_HOSTNAME";
+      python manage.py migrate --noinput &&
+      python manage.py collectstatic --noinput &&
+      exec ./render-start.sh'
+    healthCheckPath: /health/
+    envVars:
+      - key: SKIP_BOOTSTRAP
+        value: "1"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "True"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: books33-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: books33-cache
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: books33-cache
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: books33-cache
+          property: connectionString
