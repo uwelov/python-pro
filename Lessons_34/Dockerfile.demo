@@ -10,7 +10,7 @@ COPY --chown=postgres:postgres project-b/ /app/b/
 RUN sed -i 's/\r$//' */docker-entrypoint.sh && printf '\nFORCE_SCRIPT_NAME="/warehouse"\nSTATIC_URL="/warehouse/static/"\nSESSION_COOKIE_NAME="warehouse_session"\nCSRF_COOKIE_NAME="warehouse_csrf"\n' >> b/config/settings/production.py
 USER postgres
 RUN <<'BUILD'
-cat >/tmp/start.sh <<'SH'
+cat >/app/a/start.sh <<'SH'
 set -eu
 export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_DB=postgres POSTGRES_USER=postgres DB_ENGINE=postgres
 export POSTGRES_PASSWORD=$(python -c 'import secrets;print(secrets.token_hex(24))')
@@ -89,4 +89,4 @@ nginx -c /tmp/nginx.conf -g 'daemon off;' &
 wait -n
 SH
 BUILD
-CMD ["bash","/tmp/start.sh"]
+CMD ["bash","/app/a/start.sh"]
