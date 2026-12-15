@@ -1,0 +1,60 @@
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/usr/lib/postgresql/15/bin:$PATH"
+RUN apt-get update && echo 'create_main_cluster = false' > /tmp/pg.conf && mkdir -p /etc/postgresql-common && cp /tmp/pg.conf /etc/postgresql-common/createcluster.conf && apt-get install -y --no-install-recommends postgresql-15 redis-server nginx && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY --chown=postgres:postgres . .
+USER postgres
+RUN <<'BUILD'
+cat >/tmp/start.sh <<'SH'
+set -eu
+export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_DB=postgres POSTGRES_USER=postgres DB_ENGINE=postgres
+export POSTGRES_PASSWORD=$(python -c 'import secrets;print(secrets.token_hex(24))')
+export REDIS_URL=redis://127.0.0.1:6379/1 CELERY_BROKER_URL=redis://127.0.0.1:6379/0 CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/2
+export ALLOWED_HOSTS="$RENDER_EXTERNAL_HOSTNAME,localhost,127.0.0.1" CSRF_TRUSTED_ORIGINS="https://$RENDER_EXTERNAL_HOSTNAME"
+export DJANGO_SETTINGS_MODULE=config.settings.production SETUP_GROUPS=1 SECURE_SSL_REDIRECT=False
+export PGDATA=$(mktemp -d)
+initdb -D "$PGDATA" --auth-local=trust --auth-host=scram-sha-256 --pwfile=<(echo "$POSTGRES_PASSWORD") --encoding=UTF8 --locale=C.UTF-8 >/dev/null
+pg_ctl -D "$PGDATA" -o "-k /tmp -h 127.0.0.1 -c shared_buffers=12MB -c max_connections=24" -w start
+redis-server --bind 127.0.0.1 --dir /tmp --save "" --maxmemory 24mb --daemonize yes
+sh docker-entrypoint.sh true
+python manage.py shell <<'PY'
+books=[("Лісова пісня","Леся Українка"),("Тигролови","Іван Багряний"),("Місто","Валер’ян Підмогильний"),("Кобзар","Тарас Шевченко")]
+for i,(title,author) in enumerate(books,1):
+    if __import__('os').environ['ROLE']=='a':
+        from catalog.models import Category,Book
+        category,_=Category.objects.get_or_create(slug='classics',defaults={'name':'Українська класика'})
+        Book.objects.get_or_create(title=title,defaults=dict(author=author,price=200+i*25,stock=10+i,category=category))
+    else:
+        from inventory.models import StockItem
+        StockItem.objects.get_or_create(book_id=i,defaults=dict(title=title,quantity_on_hand=10+i,location=f'A-{i}'))
+PY
+cat >/tmp/nginx.conf <<EOF
+pid /tmp/nginx.pid;
+error_log /dev/stderr;
+events {}
+http {
+ access_log off;
+ client_body_temp_path /tmp/body;
+ proxy_temp_path /tmp/proxy;
+ fastcgi_temp_path /tmp/fastcgi;
+ uwsgi_temp_path /tmp/uwsgi;
+ scgi_temp_path /tmp/scgi;
+ server {
+  listen $PORT;
+  location / {
+   proxy_set_header Host $RENDER_EXTERNAL_HOSTNAME;
+   proxy_set_header X-Forwarded-Proto https;
+   proxy_pass http://127.0.0.1:8081;
+  }
+ }
+}
+EOF
+celery -A config worker --pool=solo --without-gossip --without-mingle -l WARNING &
+gunicorn config.wsgi:application -b 127.0.0.1:8081 -w 1 --threads 3 --timeout 100 &
+nginx -c /tmp/nginx.conf -g 'daemon off;' &
+wait -n
+SH
+BUILD
+CMD ["bash","/tmp/start.sh"]
