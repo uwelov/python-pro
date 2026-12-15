@@ -4,7 +4,7 @@ RUN apt-get update && echo 'create_main_cluster = false' > /tmp/pg.conf && mkdir
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY --chown=postgres:postgres project-b/ /app/b/
+COPY --chown=postgres:postgres ./ /app/b/
 WORKDIR /app/b
 RUN printf '\nSESSION_COOKIE_SECURE=True\nCSRF_COOKIE_SECURE=True\n' >> config/settings/production.py
 USER postgres
