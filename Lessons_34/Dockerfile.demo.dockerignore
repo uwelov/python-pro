@@ -1,0 +1,9 @@
+**/.env*
+**/*.sqlite3
+**/logs
+**/staticfiles
+**/__pycache__
+**/.venv
+**/generated_reports
+**/*.pem
+**/*.key
