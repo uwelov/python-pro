@@ -2,14 +2,13 @@ FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/usr/lib/postgresql/15/bin:$PATH"
 RUN apt-get update && echo 'create_main_cluster = false' > /tmp/pg.conf && mkdir -p /etc/postgresql-common && cp /tmp/pg.conf /etc/postgresql-common/createcluster.conf && apt-get install -y --no-install-recommends postgresql-15 redis-server nginx && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY project-a/requirements.txt /tmp/a.txt
-COPY project-b/requirements.txt /tmp/b.txt
-RUN pip install --no-cache-dir -r /tmp/a.txt -r /tmp/b.txt
+COPY project-a/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 COPY --chown=postgres:postgres project-a/ /app/a/
-COPY --chown=postgres:postgres project-b/ /app/b/
-RUN sed -i 's/\r$//' */docker-entrypoint.sh && printf '\nFORCE_SCRIPT_NAME="/warehouse"\nSTATIC_URL="/warehouse/static/"\nSESSION_COOKIE_SECURE=True\nCSRF_COOKIE_SECURE=True\nSESSION_COOKIE_NAME="warehouse_session"\nCSRF_COOKIE_NAME="warehouse_csrf"\n' >> b/config/settings/production.py
+WORKDIR /app/a
+RUN printf '\nSESSION_COOKIE_SECURE=True\nCSRF_COOKIE_SECURE=True\n' >> config/settings/production.py
 USER postgres
-RUN set -e; for role in a b; do cd /app/$role; DJANGO_SETTINGS_MODULE=config.settings.production SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(40))') ALLOWED_HOSTS=localhost DB_ENGINE=postgres POSTGRES_USER=postgres POSTGRES_DB=postgres POSTGRES_PASSWORD=unused REDIS_URL=redis://localhost:6379/1 CELERY_BROKER_URL=redis://localhost:6379/0 python manage.py collectstatic --noinput -v 0; done
+RUN DJANGO_SETTINGS_MODULE=config.settings.production SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(40))') ALLOWED_HOSTS=localhost DB_ENGINE=postgres POSTGRES_USER=postgres POSTGRES_DB=postgres POSTGRES_PASSWORD=unused REDIS_URL=redis://localhost:6379/1 CELERY_BROKER_URL=redis://localhost:6379/0 python manage.py collectstatic --noinput -v 0
 RUN <<'BUILD'
 cat >/app/a/start.sh <<'SH'
 set -eu
@@ -22,23 +21,7 @@ export PGDATA=$(mktemp -d)
 initdb -D "$PGDATA" --auth-local=trust --auth-host=scram-sha-256 --pwfile=<(echo "$POSTGRES_PASSWORD") --encoding=UTF8 --locale=C.UTF-8 >/dev/null
 pg_ctl -D "$PGDATA" -o "-k /tmp -h 127.0.0.1 -c shared_buffers=12MB -c max_connections=24" -w start
 redis-server --bind 127.0.0.1 --dir /tmp --save "" --maxmemory 24mb --daemonize yes
-createdb -h /tmp inventory
-secret() { python -c 'import secrets;print(secrets.token_hex(40))'; }
-shared=$(secret)
-for ROLE in b a; do
- export CELERY_TASK_ALWAYS_EAGER=True SECURE_SSL_REDIRECT=False
- export ROLE SECRET_KEY=$(secret)
- cd /app/$ROLE
- if [ "$ROLE" = b ]; then
-    export POSTGRES_DB=inventory BOOKSTORE_SERVICE_USER=bookstore-service BOOKSTORE_SERVICE_PASSWORD=$shared BOOKSTORE_API_URL=http://127.0.0.1:8081
-    export CELERY_BROKER_URL=redis://127.0.0.1:6379/3 REDIS_URL=redis://127.0.0.1:6379/4 CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/5
-    listen=8082
- else
-    export CELERY_TASK_ALWAYS_EAGER=False
-    export POSTGRES_DB=postgres WAREHOUSE_ENABLED=True WAREHOUSE_API_USER=bookstore-service WAREHOUSE_API_PASSWORD=$shared WAREHOUSE_API_URL=http://127.0.0.1:8082
-    export CELERY_BROKER_URL=redis://127.0.0.1:6379/0 REDIS_URL=redis://127.0.0.1:6379/1 CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/2
-    listen=8081
- fi
+export ROLE=a
 python - <<'PY'
 import os, django
 django.setup()
@@ -63,8 +46,7 @@ if __import__('os').environ['ROLE']=='b':
     viewer=get_user_model().objects.create_user('demo',password='BookDemo34')
     viewer.user_permissions.add(Permission.objects.get(content_type__app_label='inventory',codename='view_stockitem'))
 PY
- gunicorn config.wsgi:application -b 127.0.0.1:$listen -w 1 --threads 2 --preload --timeout 90 &
-done
+gunicorn config.wsgi:application -b 127.0.0.1:8081 -w 1 --threads 3 --preload --timeout 100 &
 cat >/tmp/nginx.conf <<EOF
 pid /tmp/nginx.pid;
 error_log /dev/stderr;
@@ -78,11 +60,6 @@ http {
  scgi_temp_path /tmp/scgi;
  server {
   listen $PORT;
-  location /warehouse/ {
-   proxy_set_header Host $RENDER_EXTERNAL_HOSTNAME;
-   proxy_set_header X-Forwarded-Proto https;
-   proxy_pass http://127.0.0.1:8082/;
-  }
   location / {
    proxy_set_header Host $RENDER_EXTERNAL_HOSTNAME;
    proxy_set_header X-Forwarded-Proto https;
