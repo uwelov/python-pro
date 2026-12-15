@@ -1,0 +1,27 @@
+{% extends "inventory/base.html" %}{% load i18n %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 m-0">{% trans "Stock" %}</h1>
+  {% if perms.inventory.add_stockitem %}<a class="btn btn-primary" href="{% url 'inventory:stock-create' %}">{% trans "Add item" %}</a>{% endif %}
+</div>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-6"><input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="{% trans 'Search by title, location or book id' %}"></div>
+  <div class="col-auto form-check pt-2 ms-2"><input class="form-check-input" type="checkbox" name="low" value="1" id="low" {% if request.GET.low %}checked{% endif %}><label class="form-check-label" for="low">{% trans "Low stock only" %}</label></div>
+  <div class="col-auto"><button class="btn btn-outline-secondary">{% trans "Filter" %}</button></div>
+</form>
+<table class="table table-striped bg-white">
+  <thead><tr><th>ID</th><th>{% trans "Title" %}</th><th>{% trans "Location" %}</th><th>{% trans "On hand" %}</th><th>{% trans "Reserved" %}</th><th>{% trans "Available" %}</th></tr></thead>
+  <tbody>
+  {% for item in object_list %}
+    <tr><td>{{ item.book_id }}</td><td><a href="{{ item.get_absolute_url }}">{{ item.title|default:"—" }}</a></td><td>{{ item.location }}</td>
+      <td>{{ item.quantity_on_hand }}</td><td>{{ item.quantity_reserved }}</td>
+      <td><span class="badge text-bg-{% if item.is_low %}warning{% else %}success{% endif %}">{{ item.available }}</span></td></tr>
+  {% empty %}<tr><td colspan="6" class="text-muted">{% trans "No items found." %}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% if is_paginated %}<nav><ul class="pagination">
+  {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ request.GET.q }}">&laquo;</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+  {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ request.GET.q }}">&raquo;</a></li>{% endif %}
+</ul></nav>{% endif %}
+{% endblock %}

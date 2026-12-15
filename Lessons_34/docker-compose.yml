@@ -1,0 +1,190 @@
+# Bookstore platform: ProjectA (shop) + ProjectB (warehouse) behind one NGINX.
+#   cp .env.example .env && docker compose up --build
+#   ProjectA  http://localhost:8000   (Swagger: /api/docs/)
+#   ProjectB  http://localhost:8001   (Swagger: /api/docs/)
+name: bookstore-platform
+
+x-common-a: &common-a
+  build: {context: ./project-a, args: {INSTALL_DEV: "${INSTALL_DEV:-false}"}}
+  image: bookstore-a:local
+  restart: unless-stopped
+  env_file: [{path: .env, required: false}]
+  environment: &env-a
+    DJANGO_SETTINGS_MODULE: config.settings.${DJANGO_ENV:-development}
+    SECRET_KEY: ${A_SECRET_KEY:?set A_SECRET_KEY in .env}
+    DEBUG: ${DEBUG:-False}
+    ALLOWED_HOSTS: ${A_ALLOWED_HOSTS:-localhost,127.0.0.1,web-a}
+    CSRF_TRUSTED_ORIGINS: ${A_CSRF_TRUSTED_ORIGINS:-http://localhost:8000}
+    SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
+    SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-0}
+    DB_ENGINE: postgres
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: ${A_DB_NAME:-bookstore}
+    POSTGRES_USER: ${A_DB_USER:-bookstore}
+    POSTGRES_PASSWORD: ${A_DB_PASSWORD:?set A_DB_PASSWORD in .env}
+    REDIS_URL: redis://redis:6379/1
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/2
+    REPORTS_DIR: /app/generated_reports
+    SETUP_GROUPS: "1"
+    SENTRY_DSN: ${A_SENTRY_DSN:-}
+    SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    WAREHOUSE_ENABLED: ${WAREHOUSE_ENABLED:-True}
+    WAREHOUSE_API_URL: http://web-b:8000
+    WAREHOUSE_API_USER: ${SERVICE_USER:-bookstore-service}
+    WAREHOUSE_API_PASSWORD: ${SERVICE_PASSWORD:?set SERVICE_PASSWORD in .env (>= 12 chars)}
+  depends_on: &deps
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+x-common-b: &common-b
+  build: {context: ./project-b, args: {INSTALL_DEV: "${INSTALL_DEV:-false}"}}
+  image: warehouse-b:local
+  restart: unless-stopped
+  env_file: [{path: .env, required: false}]
+  environment: &env-b
+    DJANGO_SETTINGS_MODULE: config.settings.${DJANGO_ENV:-development}
+    SECRET_KEY: ${B_SECRET_KEY:?set B_SECRET_KEY in .env}
+    DEBUG: ${DEBUG:-False}
+    ALLOWED_HOSTS: ${B_ALLOWED_HOSTS:-localhost,127.0.0.1,web-b}
+    CSRF_TRUSTED_ORIGINS: ${B_CSRF_TRUSTED_ORIGINS:-http://localhost:8001}
+    SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
+    SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-0}
+    DB_ENGINE: postgres
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: ${B_DB_NAME:-warehouse}
+    POSTGRES_USER: ${B_DB_USER:-warehouse}
+    POSTGRES_PASSWORD: ${B_DB_PASSWORD:?set B_DB_PASSWORD in .env}
+    REDIS_URL: redis://redis:6379/4
+    CELERY_BROKER_URL: redis://redis:6379/3
+    CELERY_RESULT_BACKEND: redis://redis:6379/5
+    SENTRY_DSN: ${B_SENTRY_DSN:-}
+    SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
+    BOOKSTORE_API_URL: http://web-a:8000
+    BOOKSTORE_API_USER: ${BOOKSTORE_READER_USER:-}
+    BOOKSTORE_API_PASSWORD: ${BOOKSTORE_READER_PASSWORD:-}
+    BOOKSTORE_SERVICE_USER: ${SERVICE_USER:-bookstore-service}
+    BOOKSTORE_SERVICE_PASSWORD: ${SERVICE_PASSWORD}
+
+services:
+  # One PostgreSQL server, two isolated databases (created by scripts/init-databases.sh).
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${PG_SUPERPASSWORD:?set PG_SUPERPASSWORD in .env}
+      A_DB_NAME: ${A_DB_NAME:-bookstore}
+      A_DB_USER: ${A_DB_USER:-bookstore}
+      A_DB_PASSWORD: ${A_DB_PASSWORD}
+      B_DB_NAME: ${B_DB_NAME:-warehouse}
+      B_DB_USER: ${B_DB_USER:-warehouse}
+      B_DB_PASSWORD: ${B_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ---------------------------------------------------------------- ProjectA
+  web-a:
+    <<: *common-a
+    expose: ["8000"]
+    volumes:
+      - static_a:/app/staticfiles
+      - reports_a:/app/generated_reports
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  celery-a:
+    <<: *common-a
+    entrypoint: []
+    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
+    depends_on:
+      web-a: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes: [reports_a:/app/generated_reports]
+
+  beat-a:
+    <<: *common-a
+    entrypoint: []
+    command: ["celery", "-A", "config", "beat", "--loglevel=info", "--schedule=/app/celerybeat/celerybeat-schedule"]
+    depends_on:
+      web-a: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes: [beat_a:/app/celerybeat]
+
+  # ---------------------------------------------------------------- ProjectB
+  web-b:
+    <<: *common-b
+    expose: ["8000"]
+    volumes: [static_b:/app/staticfiles]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  celery-b:
+    <<: *common-b
+    entrypoint: []
+    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
+    depends_on:
+      web-b: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  beat-b:
+    <<: *common-b
+    entrypoint: []
+    command: ["celery", "-A", "config", "beat", "--loglevel=info", "--schedule=/app/celerybeat/celerybeat-schedule"]
+    depends_on:
+      web-b: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    volumes: [beat_b:/app/celerybeat]
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      web-a: {condition: service_healthy}
+      web-b: {condition: service_healthy}
+    ports:
+      - "8000:8000"   # ProjectA
+      - "8001:8001"   # ProjectB
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_a:/srv/static-a:ro
+      - static_b:/srv/static-b:ro
+
+volumes:
+  postgres_data:
+  redis_data:
+  static_a:
+  static_b:
+  reports_a:
+  beat_a:
+  beat_b:

@@ -1,0 +1,307 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: warehouse 1.0\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: inventory/models.py
+msgid "Active"
+msgstr "Активна"
+
+#: inventory/templates/inventory/stock_form.html
+#: inventory/templates/inventory/stock_list.html
+msgid "Add item"
+msgstr "Додати позицію"
+
+#: inventory/models.py
+msgid "Adjustment"
+msgstr "Коригування"
+
+#: inventory/templates/inventory/reservation_list.html
+msgid "All"
+msgstr "Усі"
+
+#: inventory/templates/inventory/stock_detail.html
+#: inventory/templates/inventory/stock_list.html
+msgid "Available"
+msgstr "Доступно"
+
+#: inventory/models.py
+msgid "Book ID (ProjectA)"
+msgstr "ID книги (ProjectA)"
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "By"
+msgstr "Хто"
+
+#: inventory/models.py
+msgid "Commit (ship)"
+msgstr "Відвантаження"
+
+#: inventory/models.py
+msgid "Committed (shipped)"
+msgstr "Підтверджена (відправлено)"
+
+#: inventory/templates/inventory/base.html
+#: inventory/templates/inventory/dashboard.html
+msgid "Dashboard"
+msgstr "Панель"
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "Edit"
+msgstr "Редагувати"
+
+#: inventory/templates/inventory/stock_form.html
+msgid "Edit item"
+msgstr "Редагувати позицію"
+
+#: inventory/models.py
+msgid "Expired"
+msgstr "Прострочена"
+
+#: inventory/templates/inventory/reservation_list.html
+msgid "Expires"
+msgstr "Спливає"
+
+#: inventory/models.py
+msgid "Expires at"
+msgstr "Спливає о"
+
+#: inventory/templates/inventory/stock_list.html
+msgid "Filter"
+msgstr "Фільтрувати"
+
+#: inventory/templates/inventory/dashboard.html
+msgid "Items"
+msgstr "Позиції"
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "Kind"
+msgstr "Тип"
+
+#: inventory/templates/inventory/base.html
+msgid "Language"
+msgstr "Мова"
+
+#: inventory/templates/inventory/reservation_list.html
+msgid "Lines"
+msgstr "Рядки"
+
+#: inventory/templates/inventory/stock_detail.html
+#: inventory/templates/inventory/stock_list.html
+msgid "Location"
+msgstr "Місце"
+
+#: accounts/templates/accounts/login.html
+msgid "Log in"
+msgstr "Увійти"
+
+#: inventory/templates/inventory/base.html
+msgid "Log out"
+msgstr "Вийти"
+
+#: inventory/templates/inventory/dashboard.html
+msgid "Low stock"
+msgstr "Закінчується"
+
+#: inventory/templates/inventory/stock_list.html
+msgid "Low stock only"
+msgstr "Лише ті, що закінчуються"
+
+#: accounts/models.py
+msgid "Machine-to-machine account used by another service via JWT."
+msgstr "Службовий акаунт для інших сервісів (JWT)."
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "Movements"
+msgstr "Рухи по складу"
+
+#: inventory/templates/inventory/stock_list.html
+msgid "No items found."
+msgstr "Позицій не знайдено."
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "No movements yet."
+msgstr "Рухів ще немає."
+
+#: inventory/templates/inventory/reservation_list.html
+msgid "No reservations."
+msgstr "Резервацій немає."
+
+#: inventory/forms.py
+msgid "Note"
+msgstr "Примітка"
+
+#: inventory/templates/inventory/dashboard.html
+msgid "Nothing to re-order."
+msgstr "Дозамовляти нічого."
+
+#: inventory/models.py inventory/templates/inventory/stock_detail.html
+#: inventory/templates/inventory/stock_list.html
+msgid "On hand"
+msgstr "На складі"
+
+#: inventory/templates/inventory/reservation_list.html
+msgid "Order"
+msgstr "Замовлення"
+
+#: inventory/models.py
+msgid "Order ID (ProjectA)"
+msgstr "ID замовлення (ProjectA)"
+
+#: accounts/templates/accounts/login.html
+msgid "Password"
+msgstr "Пароль"
+
+#: accounts/models.py
+msgid "Phone"
+msgstr "Телефон"
+
+#: inventory/forms.py
+msgid "Quantity"
+msgstr "Кількість"
+
+#: inventory/models.py
+msgid "Receipt"
+msgstr "Надходження"
+
+#: inventory/templates/inventory/receive_form.html
+msgid "Receive"
+msgstr "Прийняти"
+
+#: inventory/templates/inventory/receive_form.html
+#: inventory/templates/inventory/stock_detail.html
+msgid "Receive stock"
+msgstr "Прийняти товар"
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "Reference"
+msgstr "Посилання"
+
+#: inventory/models.py
+msgid "Release"
+msgstr "Зняття резерву"
+
+#: inventory/models.py
+msgid "Released"
+msgstr "Знята"
+
+#: inventory/models.py
+msgid "Reorder level"
+msgstr "Рівень дозамовлення"
+
+#: inventory/models.py
+msgid "Reservation"
+msgstr "Резервація"
+
+#: inventory/models.py inventory/templates/inventory/base.html
+#: inventory/templates/inventory/dashboard.html
+#: inventory/templates/inventory/reservation_list.html
+msgid "Reservations"
+msgstr "Резервації"
+
+#: inventory/models.py
+msgid "Reserve"
+msgstr "Резерв"
+
+#: inventory/models.py inventory/templates/inventory/stock_detail.html
+#: inventory/templates/inventory/stock_list.html
+msgid "Reserved"
+msgstr "У резерві"
+
+#: inventory/templates/inventory/stock_form.html
+msgid "Save"
+msgstr "Зберегти"
+
+#: inventory/templates/inventory/stock_list.html
+msgid "Search by title, location or book id"
+msgstr "Пошук за назвою, місцем або ID книги"
+
+#: accounts/models.py
+msgid "Service account"
+msgstr "Сервісний акаунт"
+
+#: inventory/models.py
+msgid "Shelf / location"
+msgstr "Полиця / місце"
+
+#: inventory/models.py inventory/templates/inventory/reservation_list.html
+msgid "Status"
+msgstr "Статус"
+
+#: inventory/templates/inventory/base.html
+#: inventory/templates/inventory/stock_list.html
+msgid "Stock"
+msgstr "Залишки"
+
+#: inventory/models.py
+msgid "Stock item"
+msgstr "Позиція складу"
+
+#: inventory/views.py
+msgid "Stock item saved."
+msgstr "Позицію збережено."
+
+#: inventory/models.py
+msgid "Stock items"
+msgstr "Позиції складу"
+
+#: inventory/models.py
+msgid "Stock movement"
+msgstr "Рух по складу"
+
+#: inventory/models.py
+msgid "Stock movements"
+msgstr "Рухи по складу"
+
+#: inventory/views.py
+msgid "Stock received."
+msgstr "Товар прийнято."
+
+#: inventory/models.py inventory/templates/inventory/stock_list.html
+msgid "Title"
+msgstr "Назва"
+
+#: inventory/templates/inventory/dashboard.html
+msgid "Units available"
+msgstr "Одиниць доступно"
+
+#: inventory/templates/inventory/dashboard.html
+msgid "Units on hand"
+msgstr "Одиниць на складі"
+
+#: inventory/templates/inventory/dashboard.html
+msgid "Units reserved"
+msgstr "Одиниць у резерві"
+
+#: accounts/models.py
+msgid "User"
+msgstr "Користувач"
+
+#: accounts/templates/accounts/login.html
+msgid "Username"
+msgstr "Логін"
+
+#: accounts/models.py
+msgid "Users"
+msgstr "Користувачі"
+
+#: accounts/admin.py inventory/templates/inventory/base.html
+msgid "Warehouse"
+msgstr "Склад"
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "When"
+msgstr "Коли"
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "on hand"
+msgstr "на складі"
+
+#: inventory/templates/inventory/stock_detail.html
+msgid "reserved"
+msgstr "у резерві"

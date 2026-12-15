@@ -1,0 +1,14 @@
+[run]
+branch = True
+source = accounts,api,inventory,config
+omit =
+    */migrations/*
+    */tests/*
+    manage.py
+    config/wsgi.py
+
+[report]
+show_missing = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:

@@ -1,0 +1,21 @@
+# Production overlay:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# - runs prebuilt images from GHCR (built by CI) instead of building on the server
+# - production Django settings (explicit hosts, secure cookies, SENTRY on)
+# The server-side .env must set DJANGO_ENV=production, real hosts, SENTRY DSNs and strong secrets.
+# TLS: terminate HTTPS in front of NGINX (Caddy / Traefik / cloud LB) and send X-Forwarded-Proto.
+x-prod-a: &prod-a
+  image: ghcr.io/${IMAGE_OWNER:?}/bookstore-a:${IMAGE_TAG:-latest}
+  pull_policy: always
+  build: !reset null
+x-prod-b: &prod-b
+  image: ghcr.io/${IMAGE_OWNER:?}/warehouse-b:${IMAGE_TAG:-latest}
+  pull_policy: always
+  build: !reset null
+
+services:
+  web-a: *prod-a
+  celery-a: *prod-a
+  beat-a: *prod-a
+  web-b: *prod-b
+  celery-b: *prod-b
+  beat-b: *prod-b

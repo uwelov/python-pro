@@ -1,0 +1,29 @@
+{% extends "inventory/base.html" %}{% load i18n %}
+{% block content %}
+<h1 class="h3 mb-4">{% trans "Dashboard" %}</h1>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">{{ summary.items }}</div><div class="text-muted">{% trans "Items" %}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">{{ summary.units_on_hand }}</div><div class="text-muted">{% trans "Units on hand" %}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">{{ summary.units_reserved }}</div><div class="text-muted">{% trans "Units reserved" %}</div></div></div></div>
+  <div class="col-6 col-md-3"><div class="card text-center"><div class="card-body"><div class="display-6">{{ summary.units_available }}</div><div class="text-muted">{% trans "Units available" %}</div></div></div></div>
+</div>
+<div class="row g-3">
+  <div class="col-md-8">
+    <div class="card"><div class="card-header">{% trans "Low stock" %}</div>
+      <ul class="list-group list-group-flush">
+      {% for row in summary.low_stock %}
+        <li class="list-group-item d-flex justify-content-between"><span>#{{ row.book_id }} {{ row.title }}</span>
+          <span class="badge text-bg-warning">{{ row.available }} / {{ row.reorder_level }}</span></li>
+      {% empty %}<li class="list-group-item text-muted">{% trans "Nothing to re-order." %}</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card"><div class="card-header">{% trans "Reservations" %}</div>
+      <ul class="list-group list-group-flush">
+      {% for status, count in summary.reservations.items %}<li class="list-group-item d-flex justify-content-between">{{ status }}<span class="badge text-bg-secondary">{{ count }}</span></li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

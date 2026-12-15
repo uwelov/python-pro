@@ -1,0 +1,117 @@
+# Render Blueprint: set SAME SECRET_KEY for all three Django services.
+databases:
+- name: bookstore-postgres
+  databaseName: bookstore
+  user: bookstore
+  plan: basic-256mb
+services:
+- type: keyvalue
+  name: bookstore-redis
+  plan: 256mb
+  ipAllowList: []
+  maxmemoryPolicy: noeviction
+  persistenceMode: journal-snapshot
+- type: web
+  name: bookstore-web
+  runtime: docker
+  plan: starter
+  dockerfilePath: ./Dockerfile
+  dockerContext: .
+  dockerCommand: ./render-start.sh
+  healthCheckPath: /health/
+  envVars:
+  - key: DJANGO_SETTINGS_MODULE
+    value: config.settings.production
+  - key: SECRET_KEY
+    sync: false
+  - key: DB_ENGINE
+    value: postgres
+  - key: DATABASE_URL
+    fromDatabase: &id001
+      name: bookstore-postgres
+      property: connectionString
+  - key: REDIS_URL
+    fromService: &id002
+      name: bookstore-redis
+      type: keyvalue
+      property: connectionString
+  - key: CELERY_BROKER_URL
+    fromService: &id003
+      name: bookstore-redis
+      type: keyvalue
+      property: connectionString
+  - key: CELERY_RESULT_BACKEND
+    fromService: &id004
+      name: bookstore-redis
+      type: keyvalue
+      property: connectionString
+  - key: ALLOWED_HOSTS
+    value: bookstore-web.onrender.com
+  - key: CSRF_TRUSTED_ORIGINS
+    value: https://bookstore-web.onrender.com
+  - key: SKIP_BOOTSTRAP
+    value: '0'
+  - key: SENTRY_DSN
+    sync: false
+  - key: STRIPE_SECRET_KEY
+    sync: false
+  - key: STRIPE_PUBLISHABLE_KEY
+    sync: false
+  - key: STRIPE_WEBHOOK_SECRET
+    sync: false
+- type: worker
+  name: bookstore-celery
+  runtime: docker
+  plan: starter
+  dockerfilePath: ./Dockerfile
+  dockerContext: .
+  dockerCommand: ./render-worker.sh
+  envVars:
+  - key: DJANGO_SETTINGS_MODULE
+    value: config.settings.production
+  - key: SECRET_KEY
+    sync: false
+  - key: DB_ENGINE
+    value: postgres
+  - key: DATABASE_URL
+    fromDatabase: *id001
+  - key: REDIS_URL
+    fromService: *id002
+  - key: CELERY_BROKER_URL
+    fromService: *id003
+  - key: CELERY_RESULT_BACKEND
+    fromService: *id004
+  - key: ALLOWED_HOSTS
+    value: bookstore-web.onrender.com
+  - key: CSRF_TRUSTED_ORIGINS
+    value: https://bookstore-web.onrender.com
+  - key: SKIP_BOOTSTRAP
+    value: '1'
+- type: worker
+  name: bookstore-celery-beat
+  runtime: docker
+  plan: starter
+  dockerfilePath: ./Dockerfile
+  dockerContext: .
+  dockerCommand: ./render-beat.sh
+  envVars:
+  - key: DJANGO_SETTINGS_MODULE
+    value: config.settings.production
+  - key: SECRET_KEY
+    sync: false
+  - key: DB_ENGINE
+    value: postgres
+  - key: DATABASE_URL
+    fromDatabase: *id001
+  - key: REDIS_URL
+    fromService: *id002
+  - key: CELERY_BROKER_URL
+    fromService: *id003
+  - key: CELERY_RESULT_BACKEND
+    fromService: *id004
+  - key: ALLOWED_HOSTS
+    value: bookstore-web.onrender.com
+  - key: CSRF_TRUSTED_ORIGINS
+    value: https://bookstore-web.onrender.com
+  - key: SKIP_BOOTSTRAP
+    value: '1'

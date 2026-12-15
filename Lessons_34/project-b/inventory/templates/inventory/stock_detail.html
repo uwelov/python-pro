@@ -1,0 +1,17 @@
+{% extends "inventory/base.html" %}{% load i18n %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 m-0">#{{ object.book_id }} {{ object.title }}</h1>
+  <div>
+    {% if perms.inventory.receive_stock %}<a class="btn btn-success" href="{% url 'inventory:stock-receive' object.pk %}">{% trans "Receive stock" %}</a>{% endif %}
+    {% if perms.inventory.change_stockitem %}<a class="btn btn-outline-secondary" href="{% url 'inventory:stock-update' object.pk %}">{% trans "Edit" %}</a>{% endif %}
+  </div>
+</div>
+<p>{% trans "On hand" %}: <b>{{ object.quantity_on_hand }}</b> · {% trans "Reserved" %}: <b>{{ object.quantity_reserved }}</b> · {% trans "Available" %}: <b>{{ object.available }}</b> · {% trans "Location" %}: {{ object.location|default:"—" }}</p>
+<h2 class="h5">{% trans "Movements" %}</h2>
+<table class="table table-sm bg-white">
+  <thead><tr><th>{% trans "When" %}</th><th>{% trans "Kind" %}</th><th>Δ {% trans "on hand" %}</th><th>Δ {% trans "reserved" %}</th><th>{% trans "Reference" %}</th><th>{% trans "By" %}</th></tr></thead>
+  <tbody>{% for m in movements %}<tr><td>{{ m.created_at|date:"Y-m-d H:i" }}</td><td>{{ m.get_kind_display }}</td><td>{{ m.delta_on_hand }}</td><td>{{ m.delta_reserved }}</td><td>{{ m.reference }} {{ m.note }}</td><td>{{ m.created_by|default:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="text-muted">{% trans "No movements yet." %}</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

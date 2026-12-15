@@ -1,0 +1,15 @@
+{% extends "inventory/base.html" %}{% load i18n %}
+{% block content %}
+<h1 class="h3 mb-3">{% trans "Reservations" %}</h1>
+<div class="mb-3">
+  <a class="btn btn-sm btn-outline-secondary" href="?">{% trans "All" %}</a>
+  {% for value, label in status_choices %}<a class="btn btn-sm btn-outline-secondary" href="?status={{ value }}">{{ label }}</a>{% endfor %}
+</div>
+<table class="table table-striped bg-white">
+  <thead><tr><th>{% trans "Order" %}</th><th>{% trans "Status" %}</th><th>{% trans "Lines" %}</th><th>{% trans "Expires" %}</th></tr></thead>
+  <tbody>{% for r in object_list %}<tr><td>#{{ r.order_id }}</td><td>{{ r.get_status_display }}</td>
+    <td>{% for l in r.lines.all %}{{ l.stock_item.title|default:l.stock_item.book_id }} × {{ l.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+    <td>{{ r.expires_at|date:"Y-m-d H:i" }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="text-muted">{% trans "No reservations." %}</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}
