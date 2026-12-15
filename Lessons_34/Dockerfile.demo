@@ -7,8 +7,9 @@ COPY project-b/requirements.txt /tmp/b.txt
 RUN pip install --no-cache-dir -r /tmp/a.txt -r /tmp/b.txt
 COPY --chown=postgres:postgres project-a/ /app/a/
 COPY --chown=postgres:postgres project-b/ /app/b/
-RUN sed -i 's/\r$//' */docker-entrypoint.sh && printf '\nFORCE_SCRIPT_NAME="/warehouse"\nSTATIC_URL="/warehouse/static/"\nSESSION_COOKIE_NAME="warehouse_session"\nCSRF_COOKIE_NAME="warehouse_csrf"\n' >> b/config/settings/production.py
+RUN sed -i 's/\r$//' */docker-entrypoint.sh && printf '\nFORCE_SCRIPT_NAME="/warehouse"\nSTATIC_URL="/warehouse/static/"\nSESSION_COOKIE_SECURE=True\nCSRF_COOKIE_SECURE=True\nSESSION_COOKIE_NAME="warehouse_session"\nCSRF_COOKIE_NAME="warehouse_csrf"\n' >> b/config/settings/production.py
 USER postgres
+RUN set -e; for role in a b; do cd /app/$role; DJANGO_SETTINGS_MODULE=config.settings.production SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(40))') ALLOWED_HOSTS=localhost DB_ENGINE=postgres POSTGRES_USER=postgres POSTGRES_DB=postgres POSTGRES_PASSWORD=unused REDIS_URL=redis://localhost:6379/1 CELERY_BROKER_URL=redis://localhost:6379/0 python manage.py collectstatic --noinput -v 0; done
 RUN <<'BUILD'
 cat >/app/a/start.sh <<'SH'
 set -eu
@@ -25,7 +26,7 @@ createdb -h /tmp inventory
 secret() { python -c 'import secrets;print(secrets.token_hex(40))'; }
 shared=$(secret)
 for ROLE in b a; do
- export CELERY_TASK_ALWAYS_EAGER=True
+ export CELERY_TASK_ALWAYS_EAGER=True SECURE_SSL_REDIRECT=False
  export ROLE SECRET_KEY=$(secret)
  cd /app/$ROLE
  if [ "$ROLE" = b ]; then
@@ -38,8 +39,15 @@ for ROLE in b a; do
     export CELERY_BROKER_URL=redis://127.0.0.1:6379/0 REDIS_URL=redis://127.0.0.1:6379/1 CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/2
     listen=8081
  fi
- sh docker-entrypoint.sh true
-python manage.py shell <<'PY'
+python - <<'PY'
+import os, django
+django.setup()
+from django.core.management import call_command
+call_command("migrate", interactive=False, verbosity=0)
+call_command("setup_groups")
+if os.environ["ROLE"]=="b":
+    call_command("create_service_account",os.environ["BOOKSTORE_SERVICE_USER"],os.environ["BOOKSTORE_SERVICE_PASSWORD"])
+
 books=[("Лісова пісня","Леся Українка"),("Тигролови","Іван Багряний"),("Місто","Валер’ян Підмогильний"),("Кобзар","Тарас Шевченко")]
 for i,(title,author) in enumerate(books,1):
     if __import__('os').environ['ROLE']=='a':
