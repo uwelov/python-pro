@@ -4,11 +4,13 @@ RUN apt-get update && echo 'create_main_cluster = false' > /tmp/pg.conf && mkdir
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY --chown=postgres:postgres . .
-RUN chown postgres:postgres /app && sed -i 's/\r$//' docker-entrypoint.sh
+COPY --chown=postgres:postgres project-b/ /app/b/
+WORKDIR /app/b
+RUN printf '\nSESSION_COOKIE_SECURE=True\nCSRF_COOKIE_SECURE=True\n' >> config/settings/production.py
 USER postgres
+RUN DJANGO_SETTINGS_MODULE=config.settings.production SECRET_KEY=$(python -c 'import secrets; print(secrets.token_hex(40))') ALLOWED_HOSTS=localhost DB_ENGINE=postgres POSTGRES_USER=postgres POSTGRES_DB=postgres POSTGRES_PASSWORD=unused REDIS_URL=redis://localhost:6379/1 CELERY_BROKER_URL=redis://localhost:6379/0 python manage.py collectstatic --noinput -v 0
 RUN <<'BUILD'
-cat >/tmp/start.sh <<'SH'
+cat >/app/b/start.sh <<'SH'
 set -eu
 export POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_DB=postgres POSTGRES_USER=postgres DB_ENGINE=postgres
 export POSTGRES_PASSWORD=$(python -c 'import secrets;print(secrets.token_hex(24))')
@@ -19,8 +21,16 @@ export PGDATA=$(mktemp -d)
 initdb -D "$PGDATA" --auth-local=trust --auth-host=scram-sha-256 --pwfile=<(echo "$POSTGRES_PASSWORD") --encoding=UTF8 --locale=C.UTF-8 >/dev/null
 pg_ctl -D "$PGDATA" -o "-k /tmp -h 127.0.0.1 -c shared_buffers=12MB -c max_connections=24" -w start
 redis-server --bind 127.0.0.1 --dir /tmp --save "" --maxmemory 24mb --daemonize yes
-sh docker-entrypoint.sh true
-python manage.py shell <<'PY'
+export ROLE=b
+python - <<'PY'
+import os, django
+django.setup()
+from django.core.management import call_command
+call_command("migrate", interactive=False, verbosity=0)
+call_command("setup_groups")
+if os.environ["ROLE"]=="b":
+    call_command("create_service_account",os.environ["BOOKSTORE_SERVICE_USER"],os.environ["BOOKSTORE_SERVICE_PASSWORD"])
+
 books=[("Лісова пісня","Леся Українка"),("Тигролови","Іван Багряний"),("Місто","Валер’ян Підмогильний"),("Кобзар","Тарас Шевченко")]
 for i,(title,author) in enumerate(books,1):
     if __import__('os').environ['ROLE']=='a':
@@ -36,6 +46,7 @@ if __import__('os').environ['ROLE']=='b':
     viewer=get_user_model().objects.create_user('demo',password='BookDemo34')
     viewer.user_permissions.add(Permission.objects.get(content_type__app_label='inventory',codename='view_stockitem'))
 PY
+gunicorn config.wsgi:application -b 127.0.0.1:8081 -w 1 --threads 3 --preload --timeout 100 &
 cat >/tmp/nginx.conf <<EOF
 pid /tmp/nginx.pid;
 error_log /dev/stderr;
@@ -58,9 +69,9 @@ http {
 }
 EOF
 celery -A config worker --pool=solo --without-gossip --without-mingle -l WARNING &
-gunicorn config.wsgi:application -b 127.0.0.1:8081 -w 1 --threads 3 --timeout 100 &
+
 nginx -c /tmp/nginx.conf -g 'daemon off;' &
 wait -n
 SH
 BUILD
-CMD ["bash","/tmp/start.sh"]
+CMD ["bash","/app/b/start.sh"]
