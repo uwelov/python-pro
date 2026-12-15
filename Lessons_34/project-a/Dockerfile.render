@@ -5,6 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY --chown=postgres:postgres . .
+RUN chown postgres:postgres /app && sed -i 's/\r$//' docker-entrypoint.sh
 USER postgres
 RUN <<'BUILD'
 cat >/tmp/start.sh <<'SH'
@@ -29,6 +30,11 @@ for i,(title,author) in enumerate(books,1):
     else:
         from inventory.models import StockItem
         StockItem.objects.get_or_create(book_id=i,defaults=dict(title=title,quantity_on_hand=10+i,location=f'A-{i}'))
+if __import__('os').environ['ROLE']=='b':
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Permission
+    viewer=get_user_model().objects.create_user('demo',password='BookDemo34')
+    viewer.user_permissions.add(Permission.objects.get(content_type__app_label='inventory',codename='view_stockitem'))
 PY
 cat >/tmp/nginx.conf <<EOF
 pid /tmp/nginx.pid;
